@@ -11,6 +11,7 @@ import '../../core/design_system.dart';
 import '../../providers/providers.dart';
 import '../../widgets/common/custom_app_bar.dart';
 import '../../widgets/common/toast_message.dart';
+import '../basic_info/leave_usage_type_screen.dart';
 import 'change_nickname_screen.dart';
 
 class SettingScreen extends ConsumerWidget {
@@ -51,6 +52,21 @@ class SettingScreen extends ConsumerWidget {
             //     ),
             //   ),
             // ),
+            _SettingRow(
+              title: '연차 사용 단위 변경',
+              onTap: () {
+                // 로그인(기본 정보 입력 완료) 상태에서만 진입
+                if (!ref.read(calendarAuthStateProvider)) {
+                  ToastManager().show(context, '로그인이 필요한 서비스입니다.');
+                  return;
+                }
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const LeaveUsageTypeScreen(),
+                  ),
+                );
+              },
+            ),
             _SettingRow(
               title: '닉네임 변경',
               onTap: () async {
@@ -112,6 +128,7 @@ class SettingScreen extends ConsumerWidget {
                 await HomeWidget.updateWidget(androidName: CalendarWidgetSync.androidName, iOSName: CalendarWidgetSync.iOSName);
                 if (!context.mounted) return;
                 ref.read(calendarAuthStateProvider.notifier).state = false;
+                ref.read(leaveUsageTypeProvider.notifier).state = null;
                 ref.read(activeTabIndexProvider.notifier).state = 0;
                 Navigator.of(context).popUntil((route) => route.isFirst);
                 ToastManager().show(context, '탈퇴가 완료되었습니다');
@@ -216,6 +233,7 @@ class _LogoutButton extends ConsumerWidget {
           await HomeWidget.updateWidget(androidName: CalendarWidgetSync.androidName, iOSName: CalendarWidgetSync.iOSName);
           if (!context.mounted) return;
           ref.read(calendarAuthStateProvider.notifier).state = false;
+          ref.read(leaveUsageTypeProvider.notifier).state = null;
           ToastManager().show(context, '로그아웃 되었습니다');
           ref.read(activeTabIndexProvider.notifier).state = 0;
           Navigator.of(context).popUntil((route) => route.isFirst);
