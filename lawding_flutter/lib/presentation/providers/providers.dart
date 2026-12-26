@@ -32,7 +32,9 @@ import '../../domain/usecases/get_dictionaries_usecase.dart';
 import '../../domain/usecases/get_holidays_usecase.dart';
 import '../../domain/usecases/search_dictionary_usecase.dart';
 import '../../domain/usecases/submit_feedback_usecase.dart';
+import '../../domain/usecases/get_leave_policy_usecase.dart';
 import '../../domain/usecases/submit_leave_policy_usecase.dart';
+import '../../domain/usecases/update_leave_usage_type_usecase.dart';
 import '../../domain/usecases/update_calendar_event_usecase.dart';
 import '../../domain/usecases/delete_account_usecase.dart';
 import '../../domain/usecases/update_profile_usecase.dart';
@@ -217,6 +219,19 @@ DeleteCalendarEventUseCase deleteCalendarEventUseCase(Ref ref) {
 SubmitLeavePolicyUseCase submitLeavePolicyUseCase(Ref ref) {
   final repository = ref.watch(leavePolicyRepositoryProvider);
   return SubmitLeavePolicyUseCase(repository);
+}
+
+@riverpod
+GetLeavePolicyUseCase getLeavePolicyUseCase(Ref ref) {
+  final repository = ref.watch(leavePolicyRepositoryProvider);
+  return GetLeavePolicyUseCase(repository);
+}
+
+@riverpod
+UpdateLeaveUsageTypeUseCase updateLeaveUsageTypeUseCase(Ref ref) {
+  final userRepository = ref.watch(userRepositoryProvider);
+  final leavePolicyRepository = ref.watch(leavePolicyRepositoryProvider);
+  return UpdateLeaveUsageTypeUseCase(userRepository, leavePolicyRepository);
 }
 
 @riverpod

@@ -4,6 +4,7 @@ import 'package:lawding_flutter/data/network/dio_client.dart';
 import 'package:lawding_flutter/data/network/network_error.dart';
 import 'package:lawding_flutter/domain/core/result.dart';
 import 'package:lawding_flutter/domain/entities/leave_policy_request.dart';
+import 'package:lawding_flutter/domain/entities/leave_usage_type.dart';
 
 import '../../helpers/mock_dio_helper.dart';
 
@@ -34,6 +35,7 @@ LeavePolicyRequest _makeRequest({
     companySize: 30,
     totalLeave: 15,
     usedLeave: 2,
+    leaveUsageType: LeaveUsageType.halfDay,
   );
 }
 

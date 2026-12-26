@@ -1,5 +1,6 @@
 import '../../domain/entities/leave_policy.dart';
 import '../../domain/entities/leave_policy_request.dart';
+import '../../domain/entities/leave_usage_type.dart';
 
 class LeavePolicyResponse {
   final int userId;
@@ -10,6 +11,7 @@ class LeavePolicyResponse {
   final int companySize;
   final Map<String, WorkTimeSlot> workPattern;
   final Map<String, WorkTimeSlot> breakTimePattern;
+  final LeaveUsageType? leaveUsageType;
 
   const LeavePolicyResponse({
     required this.userId,
@@ -20,6 +22,7 @@ class LeavePolicyResponse {
     required this.companySize,
     required this.workPattern,
     required this.breakTimePattern,
+    this.leaveUsageType,
   });
 
   factory LeavePolicyResponse.fromJson(Map<String, dynamic> json) {
@@ -37,7 +40,8 @@ class LeavePolicyResponse {
 
     return LeavePolicyResponse(
       userId: json['userId'] as int,
-      acceptedAt: json['acceptedAt'] as String,
+      // 기존 사용자는 명세와 달리 null로 온다 (PUT에 쓰지 않는 값)
+      acceptedAt: json['acceptedAt'] as String? ?? '',
       leaveAccrualBasis: json['leaveAccrualBasis'] as int,
       hireDate: json['hireDate'] as String,
       fiscalYearBaseMonth: json['fiscalYearBaseMonth'] as int?,
@@ -48,6 +52,7 @@ class LeavePolicyResponse {
       breakTimePattern: parsePattern(
         json['breakTimePattern'] as Map<String, dynamic>,
       ),
+      leaveUsageType: LeaveUsageType.fromApi(json['leaveUsageType'] as String?),
     );
   }
 
@@ -60,5 +65,6 @@ class LeavePolicyResponse {
     companySize: companySize,
     workPattern: workPattern,
     breakTimePattern: breakTimePattern,
+    leaveUsageType: leaveUsageType,
   );
 }

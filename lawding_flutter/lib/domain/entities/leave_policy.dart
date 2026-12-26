@@ -1,4 +1,5 @@
 import 'leave_policy_request.dart';
+import 'leave_usage_type.dart';
 
 class LeavePolicy {
   final int userId;
@@ -9,6 +10,7 @@ class LeavePolicy {
   final int companySize;
   final Map<String, WorkTimeSlot> workPattern; // "HH:mm:ss"
   final Map<String, WorkTimeSlot> breakTimePattern; // "HH:mm:ss"
+  final LeaveUsageType? leaveUsageType; // 최소 연차 사용 단위
 
   const LeavePolicy({
     required this.userId,
@@ -19,6 +21,7 @@ class LeavePolicy {
     required this.companySize,
     required this.workPattern,
     required this.breakTimePattern,
+    this.leaveUsageType,
   });
 
   /// 하루 평균 순 근무시간(분): (근무시간 - 휴게시간) 평균

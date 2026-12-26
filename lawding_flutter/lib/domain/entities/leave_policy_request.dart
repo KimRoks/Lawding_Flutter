@@ -1,3 +1,5 @@
+import 'leave_usage_type.dart';
+
 class WorkTimeSlot {
   final String start; // "HH:mm"
   final String end; // "HH:mm"
@@ -16,6 +18,7 @@ class LeavePolicyRequest {
   final int companySize;
   final double totalLeave;
   final double usedLeave;
+  final LeaveUsageType leaveUsageType; // 최소 연차 사용 단위
 
   const LeavePolicyRequest({
     required this.nickname,
@@ -28,6 +31,7 @@ class LeavePolicyRequest {
     required this.companySize,
     required this.totalLeave,
     required this.usedLeave,
+    required this.leaveUsageType,
   });
 
   Map<String, dynamic> toJson() {
@@ -47,6 +51,7 @@ class LeavePolicyRequest {
       'companySize': companySize,
       'totalLeave': totalLeave,
       'usedLeave': usedLeave,
+      'leaveUsageType': leaveUsageType.apiValue,
     };
     if (fiscalYearBaseMonth != null) {
       json['fiscalYearBaseMonth'] = fiscalYearBaseMonth;
