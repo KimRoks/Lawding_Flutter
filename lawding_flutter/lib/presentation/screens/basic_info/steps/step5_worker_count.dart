@@ -3,21 +3,21 @@ import 'package:flutter/services.dart';
 
 import '../../../core/design_system.dart';
 
-class Step4WorkerCount extends StatefulWidget {
+class Step5WorkerCount extends StatefulWidget {
   final void Function(bool) onValidChanged;
   final void Function(int)? onDataChanged;
 
-  const Step4WorkerCount({
+  const Step5WorkerCount({
     super.key,
     required this.onValidChanged,
     this.onDataChanged,
   });
 
   @override
-  State<Step4WorkerCount> createState() => _Step4WorkerCountState();
+  State<Step5WorkerCount> createState() => _Step5WorkerCountState();
 }
 
-class _Step4WorkerCountState extends State<Step4WorkerCount>
+class _Step5WorkerCountState extends State<Step5WorkerCount>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;

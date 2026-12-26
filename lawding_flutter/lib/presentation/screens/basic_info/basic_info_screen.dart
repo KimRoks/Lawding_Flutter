@@ -3,16 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/core/result.dart';
 import '../../../domain/entities/leave_policy_request.dart';
+import '../../../domain/entities/leave_usage_type.dart';
 import '../../../infrastructure/services/analytics_service.dart';
 import '../../core/design_system.dart';
 import '../../providers/providers.dart';
 import '../../widgets/common/custom_app_bar.dart';
+import '../calendar/leave_time_calculator.dart';
 import 'steps/step1_name_terms.dart';
 import 'steps/step2_leave_standard.dart';
 import 'steps/step3_work_schedule.dart';
-import 'steps/step4_worker_count.dart';
-import 'steps/step5_annual_leave_result.dart';
-import 'steps/step6_used_leave.dart';
+import 'steps/step4_leave_usage_type.dart';
+import 'steps/step5_worker_count.dart';
+import 'steps/step6_annual_leave_result.dart';
+import 'steps/step7_used_leave.dart';
 
 class BasicInfoScreen extends ConsumerStatefulWidget {
   final VoidCallback onCompleted;
@@ -37,11 +40,12 @@ class _BasicInfoScreenState extends ConsumerState<BasicInfoScreen> {
   Step1Data? _step1Data;
   Step2Data? _step2Data;
   Step3Data? _step3Data;
+  LeaveUsageType? _leaveUsageType;
   int? _companySize;
   double? _totalDays;
   double? _usedLeave;
 
-  static const int _totalSteps = 6;
+  static const int _totalSteps = 7;
 
   static const _dayNames = {
     1: 'MONDAY',
@@ -121,29 +125,12 @@ class _BasicInfoScreenState extends ConsumerState<BasicInfoScreen> {
     }
   }
 
-  LeavePolicyRequest? _buildRequest() {
-    final s1 = _step1Data;
-    final s2 = _step2Data;
-    final s3 = _step3Data;
-    final size = _companySize;
-    final total = _totalDays;
-    final used = _usedLeave;
-
-    if (s1 == null ||
-        s2 == null ||
-        s3 == null ||
-        size == null ||
-        total == null ||
-        used == null) {
-      debugPrint('[LeavePolicyRequest] 데이터 누락 — 요청 생성 불가');
-      return null;
-    }
-
+  /// 3단계 입력 → 요일별 근무·휴게 시간 (API 형식)
+  (Map<String, WorkTimeSlot>, Map<String, WorkTimeSlot>) _patternsOf(
+    Step3Data s3,
+  ) {
     String fmtTime(TimeOfDay t) =>
         '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
-    String fmtDate(DateTime d) =>
-        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
     final workPattern = {
       for (final day in s3.workStarts.keys)
@@ -160,6 +147,45 @@ class _BasicInfoScreenState extends ConsumerState<BasicInfoScreen> {
           end: fmtTime(s3.breakEnds[day]!),
         ),
     };
+    return (workPattern, breakTimePattern);
+  }
+
+  /// 3단계에서 정한 근무시간이 요일마다 같을 때만 4단계에서 반차·반반차를 고를 수 있다
+  bool get _halfDayUnitsAvailable {
+    final s3 = _step3Data;
+    if (s3 == null) return true;
+    final (workPattern, breakTimePattern) = _patternsOf(s3);
+    return LeaveTimeCalculator(
+          workPattern: workPattern,
+          breakTimePattern: breakTimePattern,
+        ).uniformDailyWorkMinutes !=
+        null;
+  }
+
+  LeavePolicyRequest? _buildRequest() {
+    final s1 = _step1Data;
+    final s2 = _step2Data;
+    final s3 = _step3Data;
+    final usageType = _leaveUsageType;
+    final size = _companySize;
+    final total = _totalDays;
+    final used = _usedLeave;
+
+    if (s1 == null ||
+        s2 == null ||
+        s3 == null ||
+        usageType == null ||
+        size == null ||
+        total == null ||
+        used == null) {
+      debugPrint('[LeavePolicyRequest] 데이터 누락 — 요청 생성 불가');
+      return null;
+    }
+
+    String fmtDate(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+    final (workPattern, breakTimePattern) = _patternsOf(s3);
 
     final request = LeavePolicyRequest(
       nickname: s1.nickname,
@@ -174,6 +200,7 @@ class _BasicInfoScreenState extends ConsumerState<BasicInfoScreen> {
       companySize: size,
       totalLeave: total,
       usedLeave: used,
+      leaveUsageType: usageType,
     );
 
     return request;
@@ -238,17 +265,22 @@ class _BasicInfoScreenState extends ConsumerState<BasicInfoScreen> {
                     onValidChanged: (v) => _setStepValid(2, v),
                     onDataChanged: (d) => setState(() => _step3Data = d),
                   ),
-                  Step4WorkerCount(
+                  Step4LeaveUsageType(
+                    halfDayUnitsAvailable: _halfDayUnitsAvailable,
                     onValidChanged: (v) => _setStepValid(3, v),
+                    onDataChanged: (v) => setState(() => _leaveUsageType = v),
+                  ),
+                  Step5WorkerCount(
+                    onValidChanged: (v) => _setStepValid(4, v),
                     onDataChanged: (v) => setState(() => _companySize = v),
                   ),
-                  Step5AnnualLeaveResult(
-                    onValidChanged: (v) => _setStepValid(4, v),
+                  Step6AnnualLeaveResult(
+                    onValidChanged: (v) => _setStepValid(5, v),
                     step2Data: _step2Data,
                     onResultChanged: _onTotalDaysChanged,
                   ),
-                  Step6UsedLeave(
-                    onValidChanged: (v) => _setStepValid(5, v),
+                  Step7UsedLeave(
+                    onValidChanged: (v) => _setStepValid(6, v),
                     onDataChanged: (v) => setState(() => _usedLeave = v),
                     totalDays: _totalDays,
                   ),
@@ -268,17 +300,20 @@ class _BasicInfoScreenState extends ConsumerState<BasicInfoScreen> {
 
   Widget _buildProgressBar() {
     const segmentWidth = 29.42;
-    const segmentGap = 5.15;
-    const totalWidth = 6 * segmentWidth + 5 * segmentGap;
+    const segmentGap = 5.25;
+    const totalWidth =
+        _totalSteps * segmentWidth + (_totalSteps - 1) * segmentGap;
 
     return Center(
       child: SizedBox(
         width: totalWidth,
         height: 4,
         child: Row(
-          children: List.generate(6, (i) {
+          children: List.generate(_totalSteps, (i) {
             return Padding(
-              padding: EdgeInsets.only(right: i < 5 ? segmentGap : 0),
+              padding: EdgeInsets.only(
+                right: i < _totalSteps - 1 ? segmentGap : 0,
+              ),
               child: Container(
                 width: segmentWidth,
                 height: 4,

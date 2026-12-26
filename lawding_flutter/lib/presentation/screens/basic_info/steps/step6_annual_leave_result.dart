@@ -11,12 +11,12 @@ import '../../../providers/providers.dart';
 import '../manual_entry_screen.dart';
 import 'step2_leave_standard.dart';
 
-class Step5AnnualLeaveResult extends ConsumerStatefulWidget {
+class Step6AnnualLeaveResult extends ConsumerStatefulWidget {
   final void Function(bool) onValidChanged;
   final Step2Data? step2Data;
   final void Function(double?)? onResultChanged;
 
-  const Step5AnnualLeaveResult({
+  const Step6AnnualLeaveResult({
     super.key,
     required this.onValidChanged,
     this.step2Data,
@@ -24,11 +24,11 @@ class Step5AnnualLeaveResult extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<Step5AnnualLeaveResult> createState() =>
-      _Step5AnnualLeaveResultState();
+  ConsumerState<Step6AnnualLeaveResult> createState() =>
+      _Step6AnnualLeaveResultState();
 }
 
-class _Step5AnnualLeaveResultState extends ConsumerState<Step5AnnualLeaveResult>
+class _Step6AnnualLeaveResultState extends ConsumerState<Step6AnnualLeaveResult>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
@@ -47,7 +47,7 @@ class _Step5AnnualLeaveResultState extends ConsumerState<Step5AnnualLeaveResult>
   }
 
   @override
-  void didUpdateWidget(Step5AnnualLeaveResult oldWidget) {
+  void didUpdateWidget(Step6AnnualLeaveResult oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.step2Data != oldWidget.step2Data && widget.step2Data != null) {
       _calculate();

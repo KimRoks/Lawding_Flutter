@@ -458,7 +458,7 @@ class AnalyticsService {
   Future<void> logBasicInfoStepViewed(int step) async {
     await _analytics.logEvent(
       name: 'basic_info_step_viewed',
-      parameters: {'step': step}, // 0-based (0=이름/약관 … 5=사용연차)
+      parameters: {'step': step}, // 0-based (0=이름/약관 … 3=연차 사용 단위 … 6=사용연차)
     );
   }
 
