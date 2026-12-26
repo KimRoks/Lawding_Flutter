@@ -66,6 +66,7 @@ dev_dependencies:
   mockito: ^5.4.4
   build_runner: ^2.4.13
   http_mock_adapter: ^0.6.1
+  firebase_core_platform_interface: ^6.0.2 # 테스트에서 Firebase 초기화 대체
   riverpod_generator: ^2.6.1
   riverpod_lint: ^2.6.3
 
