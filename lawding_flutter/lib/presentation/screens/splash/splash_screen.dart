@@ -11,6 +11,7 @@ import '../../../infrastructure/services/crashlytics_service.dart';
 import '../../core/design_system.dart';
 import '../../providers/providers.dart';
 import '../../widgets/force_update_dialog.dart';
+import '../../widgets/leave_usage_type_prompt.dart';
 import '../auth/login_screen.dart';
 import '../basic_info/basic_info_screen.dart';
 import '../calendar/calendar_screen.dart';
@@ -82,6 +83,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             me.leavePolicy.dailyWorkMinutes;
         if (me.user.onboardingCompleted) {
           ref.read(calendarAuthStateProvider.notifier).state = true;
+          unawaited(checkLeaveUsageTypeMissing(ref));
         }
       },
       onFailure: (_) {},
@@ -141,6 +143,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   Widget _buildMainScreen() {
+    return LeaveUsageTypePrompt(child: _buildMainTabs());
+  }
+
+  Widget _buildMainTabs() {
     return MainTabScreen(
       tabs: [
         TabItemInfo(
@@ -303,6 +309,7 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
                 me.leavePolicy.dailyWorkMinutes;
             if (me.user.onboardingCompleted) {
               ref.read(calendarAuthStateProvider.notifier).state = true;
+              unawaited(checkLeaveUsageTypeMissing(ref));
               setState(() => _isLoading = false);
             } else {
               setState(() => _isLoading = false);
@@ -389,6 +396,9 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
       onSuccess: (me) {
         ref.read(dailyWorkMinutesProvider.notifier).state =
             me.leavePolicy.dailyWorkMinutes;
+        if (me.user.onboardingCompleted) {
+          unawaited(checkLeaveUsageTypeMissing(ref));
+        }
       },
       onFailure: (error) => debugPrint('[UserMe] 실패: $error'),
     );

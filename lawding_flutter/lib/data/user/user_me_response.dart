@@ -2,6 +2,7 @@ import '../../domain/entities/leave_policy_request.dart';
 import '../../domain/entities/user_me.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../domain/entities/leave_policy.dart';
+import '../../domain/entities/leave_usage_type.dart';
 import '../../domain/entities/leave_yearly_balance.dart';
 
 class UserMeResponse {
@@ -68,6 +69,7 @@ class UserMeResponse {
         companySize: (p['companySize'] as num?)?.toInt() ?? 0,
         workPattern: parsePattern(p['workPattern']),
         breakTimePattern: parsePattern(p['breakTimePattern']),
+        leaveUsageType: LeaveUsageType.fromApi(p['leaveUsageType'] as String?),
       ),
       leaveBalance: LeaveYearlyBalance(
         usedLeaveMinutes: (b['usedLeaveMinutes'] as num?)?.toInt() ?? 0,

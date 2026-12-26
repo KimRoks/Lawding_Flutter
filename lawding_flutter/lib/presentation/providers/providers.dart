@@ -13,6 +13,7 @@ import '../../data/leave_dashboard/leave_dashboard_repository_impl.dart';
 import '../../data/leave_policy/leave_policy_repository_impl.dart';
 import '../../data/network/dio_client.dart';
 import '../../data/user/user_repository_impl.dart';
+import '../../domain/entities/leave_usage_type.dart';
 import '../../domain/repositories/user_repository.dart';
 import '../../domain/repositories/annual_leave_repository.dart';
 import '../../domain/repositories/app_version_repository.dart';
@@ -32,7 +33,9 @@ import '../../domain/usecases/get_dictionaries_usecase.dart';
 import '../../domain/usecases/get_holidays_usecase.dart';
 import '../../domain/usecases/search_dictionary_usecase.dart';
 import '../../domain/usecases/submit_feedback_usecase.dart';
+import '../../domain/usecases/get_leave_policy_usecase.dart';
 import '../../domain/usecases/submit_leave_policy_usecase.dart';
+import '../../domain/usecases/update_leave_usage_type_usecase.dart';
 import '../../domain/usecases/update_calendar_event_usecase.dart';
 import '../../domain/usecases/delete_account_usecase.dart';
 import '../../domain/usecases/update_profile_usecase.dart';
@@ -56,6 +59,15 @@ final leaveDataRefreshProvider = StateProvider<int>((ref) => 0);
 /// dailyWorkMinutesProvider — 하루 평균 순 근무시간(분)
 /// 로그인 후 getUserMeUseCase에서 설정. 미조회 시 기본값 480(8시간)
 final dailyWorkMinutesProvider = StateProvider<int>((ref) => 480);
+
+/// 기존 사용자의 최소연차 사용 단위(leaveUsageType)가 비어 있음
+/// 앱 시작·로그인 때 GET /users/leave-policy 결과로 설정. true면 메인 화면에서 입력을 안내
+final leaveUsageTypeMissingProvider = StateProvider<bool>((ref) => false);
+
+/// 마지막으로 확인한 최소연차 사용 단위 (null = 미설정 또는 아직 모름)
+/// 앱 시작·로그인 때 조회하고, 사용 단위를 저장하면 갱신.
+/// 일정 등록 화면이 열리자마자 알맞은 입력 방식을 그리도록 미리 들고 있는다.
+final leaveUsageTypeProvider = StateProvider<LeaveUsageType?>((ref) => null);
 
 // ============================================================================
 // Infrastructure Layer (Network)
@@ -217,6 +229,19 @@ DeleteCalendarEventUseCase deleteCalendarEventUseCase(Ref ref) {
 SubmitLeavePolicyUseCase submitLeavePolicyUseCase(Ref ref) {
   final repository = ref.watch(leavePolicyRepositoryProvider);
   return SubmitLeavePolicyUseCase(repository);
+}
+
+@riverpod
+GetLeavePolicyUseCase getLeavePolicyUseCase(Ref ref) {
+  final repository = ref.watch(leavePolicyRepositoryProvider);
+  return GetLeavePolicyUseCase(repository);
+}
+
+@riverpod
+UpdateLeaveUsageTypeUseCase updateLeaveUsageTypeUseCase(Ref ref) {
+  final userRepository = ref.watch(userRepositoryProvider);
+  final leavePolicyRepository = ref.watch(leavePolicyRepositoryProvider);
+  return UpdateLeaveUsageTypeUseCase(userRepository, leavePolicyRepository);
 }
 
 @riverpod

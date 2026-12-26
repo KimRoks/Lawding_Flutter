@@ -395,4 +395,121 @@ void main() {
       );
     });
   });
+
+  group('반차·반반차 — 순 근무시간(휴게 제외) 기준', () {
+    // 테스트 계정 패턴: 월·금 10~19시 휴게 15~16시(8h), 화~목 10~19시 휴게 15~15:30(8.5h)
+    LeaveTimeCalculator uneven() => const LeaveTimeCalculator(
+      workPattern: {
+        'MONDAY': WorkTimeSlot(start: '10:00:00', end: '19:00:00'),
+        'TUESDAY': WorkTimeSlot(start: '10:00:00', end: '19:00:00'),
+        'WEDNESDAY': WorkTimeSlot(start: '10:00:00', end: '19:00:00'),
+        'THURSDAY': WorkTimeSlot(start: '10:00:00', end: '19:00:00'),
+        'FRIDAY': WorkTimeSlot(start: '10:00:00', end: '19:00:00'),
+      },
+      breakTimePattern: {
+        'MONDAY': WorkTimeSlot(start: '15:00:00', end: '16:00:00'),
+        'TUESDAY': WorkTimeSlot(start: '15:00:00', end: '15:30:00'),
+        'WEDNESDAY': WorkTimeSlot(start: '15:00:00', end: '15:30:00'),
+        'THURSDAY': WorkTimeSlot(start: '15:00:00', end: '15:30:00'),
+        'FRIDAY': WorkTimeSlot(start: '15:00:00', end: '16:00:00'),
+      },
+    );
+
+    test('요일마다 순 근무시간이 다르면 균일하지 않음 → 반차·반반차 불가', () {
+      expect(uneven().uniformDailyWorkMinutes, isNull);
+      expect(
+        uneven().presetEndMin(_mon, startMin: 10 * 60, divisor: 2),
+        isNull,
+      );
+    });
+
+    test('출근 시각만 다르고 순 근무시간이 같으면 균일', () {
+      const calc = LeaveTimeCalculator(
+        workPattern: {
+          'MONDAY': WorkTimeSlot(start: '09:00', end: '18:00'),
+          'TUESDAY': WorkTimeSlot(start: '10:00', end: '19:00'),
+        },
+        breakTimePattern: {
+          'MONDAY': WorkTimeSlot(start: '12:00', end: '13:00'),
+          'TUESDAY': WorkTimeSlot(start: '13:00', end: '14:00'),
+        },
+      );
+      expect(calc.uniformDailyWorkMinutes, 480);
+    });
+
+    test('반차 = 순 근무 8h의 절반(4h), 휴게 전에 끝나면 그대로', () {
+      expect(
+        _makeCalc().presetEndMin(_mon, startMin: 7 * 60 + 30, divisor: 2),
+        11 * 60 + 30,
+      );
+    });
+
+    test('반차 사이에 휴게가 끼면 휴게만큼 늦게 끝난다', () {
+      // 10:00 시작 → 10~12(2h) + 휴게 12~13 건너뜀 + 13~15(2h)
+      final end = _makeCalc().presetEndMin(_mon, startMin: 10 * 60, divisor: 2);
+      expect(end, 15 * 60);
+      // 실제 차감도 정확히 4시간
+      expect(
+        _makeCalc().calcUsedMinutesForDate(
+          _mon,
+          inputStartMin: 10 * 60,
+          inputEndMin: end!,
+          isAllDay: false,
+        ),
+        240,
+      );
+    });
+
+    test('휴게 중에 시작하면 휴게가 끝난 뒤부터 센다', () {
+      expect(
+        _makeCalc().presetEndMin(_mon, startMin: 12 * 60 + 30, divisor: 2),
+        17 * 60,
+      );
+    });
+
+    test('반반차 = 순 근무 8h의 1/4(2h)', () {
+      expect(
+        _makeCalc().presetEndMin(_mon, startMin: 9 * 60, divisor: 4),
+        11 * 60,
+      );
+      // 11시 시작이면 휴게 1시간을 건너뛰어 14시
+      expect(
+        _makeCalc().presetEndMin(_mon, startMin: 11 * 60, divisor: 4),
+        14 * 60,
+      );
+    });
+
+    test('하루가 8.5h면 반차 4h15m · 반반차 2h8m(127.5분 반올림)', () {
+      const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'];
+      final calc = LeaveTimeCalculator(
+        workPattern: {
+          for (final d in days)
+            d: const WorkTimeSlot(start: '09:00', end: '18:00'),
+        },
+        breakTimePattern: {
+          for (final d in days)
+            d: const WorkTimeSlot(start: '12:00', end: '12:30'),
+        },
+      );
+      expect(
+        calc.presetEndMin(_mon, startMin: 7 * 60, divisor: 2),
+        11 * 60 + 15,
+      );
+      expect(calc.presetEndMin(_mon, startMin: 7 * 60, divisor: 4), 9 * 60 + 8);
+    });
+
+    test('근무일이 아닌 날은 휴게 없이 순 근무시간 기준', () {
+      expect(
+        _makeCalc().presetEndMin(_sat, startMin: 10 * 60, divisor: 2),
+        14 * 60,
+      );
+    });
+
+    test('같은 날 23:59를 넘지 않는다', () {
+      expect(
+        _makeCalc().presetEndMin(_sat, startMin: 22 * 60, divisor: 2),
+        23 * 60 + 59,
+      );
+    });
+  });
 }

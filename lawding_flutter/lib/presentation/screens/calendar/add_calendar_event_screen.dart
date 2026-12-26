@@ -9,9 +9,12 @@ import '../../../data/network/network_error.dart';
 import '../../../domain/core/result.dart';
 import '../../../domain/entities/holiday.dart';
 import '../../../domain/entities/leave_policy.dart';
+import '../../../domain/entities/leave_usage_type.dart';
 import '../../../infrastructure/services/analytics_service.dart';
 import '../../core/design_system.dart';
 import '../../providers/providers.dart';
+import '../../widgets/common/toast_message.dart';
+import '../basic_info/steps/step4_leave_usage_type.dart';
 import 'leave_time_calculator.dart';
 
 class AddCalendarEventScreen extends ConsumerStatefulWidget {
@@ -48,6 +51,29 @@ class _AddCalendarEventScreenState
   TimeOfDay? _endTime;
   LeavePolicy? _leavePolicy;
 
+  // 최소연차 사용 단위 (GET /users/leave-policy). 반차·반반차·시간단위 사용자는 '종일' 토글 대신
+  // '직접 입력' / ('반반차') / '반차' / '종일 연차' 뱃지를 쓴다.
+  // 반차 = 순 근무시간(휴게 제외)의 1/2, 반반차 = 1/4. 사이에 낀 휴게시간은 건너뛴다.
+  // 반차·반반차가 켜져 있는 동안은 시작시간을 바꾸면 종료시간이 따라오고,
+  // 날짜나 종료시간을 직접 바꾸면 더 이상 반차·반반차가 아니므로 '직접 입력'으로 바꾼다.
+  // 뱃지는 항상 하나만 선택돼 있고, 처음엔 '직접 입력'이다. 반차·반반차는 하루만 고를 수 있고,
+  // 근무 요일마다 순 근무시간이 다르면 쓸 수 없다(회색 + 안내 토스트).
+  LeaveUsageType? _leaveUsageType;
+  int? _presetDivisor; // 켜진 반차(2)·반반차(4): 순 근무시간을 나누는 값, 없으면 null
+  bool _isCustomTime = true;
+  bool _resolveEditPreset = false; // 수정 모드: 근무 정보를 받은 뒤 반차·반반차인지 판단
+  static const _halfDayDivisor = 2;
+  static const _quarterDayDivisor = 4;
+
+  bool get _usesUsagePills =>
+      _isLeaveEvent &&
+      (_leaveUsageType == LeaveUsageType.halfDay || _showsQuarterDayPill);
+
+  // 시간단위 사용자도 반반차 사용자와 같은 뱃지를 쓴다
+  bool get _showsQuarterDayPill =>
+      _leaveUsageType == LeaveUsageType.quarterDay ||
+      _leaveUsageType == LeaveUsageType.hourly;
+
   double get _avgDailyWorkHours {
     if (_leavePolicy != null) return _leavePolicy!.dailyWorkMinutes / 60.0;
     return ref.read(dailyWorkMinutesProvider) / 60.0;
@@ -64,6 +90,7 @@ class _AddCalendarEventScreenState
     if (edit != null) {
       _isLeaveEvent = edit.isLeaveEvent;
       _isAllDay = edit.isAllDay;
+      _isCustomTime = !edit.isAllDay;
       _startDate = edit.startDatetime;
       _endDate = _isSameDay(edit.startDatetime, edit.endDatetime)
           ? null
@@ -71,6 +98,9 @@ class _AddCalendarEventScreenState
       if (!edit.isAllDay) {
         _startTime = TimeOfDay.fromDateTime(edit.startDatetime);
         _endTime = TimeOfDay.fromDateTime(edit.endDatetime);
+        // 같은 날 일정이면 근무 정보를 받은 뒤 반차·반반차 길이와 맞는지 본다
+        _resolveEditPreset =
+            _isSameDay(edit.startDatetime, edit.endDatetime);
       }
       _titleController.text = edit.title;
       _descriptionController.text = edit.description;
@@ -91,6 +121,9 @@ class _AddCalendarEventScreenState
     _monthPageController = PageController(initialPage: _initialMonthPage);
     _fetchHolidays();
     _fetchUserMe();
+    // 앱 시작 때 받아둔 값으로 바로 그리고, 최신 값은 뒤에서 다시 확인
+    _applyLeaveUsageType(ref.read(leaveUsageTypeProvider));
+    _fetchLeaveUsageType();
     AnalyticsService().logCalendarEventFormScreenViewed(isEdit: widget.editEvent != null);
   }
 
@@ -106,7 +139,47 @@ class _AddCalendarEventScreenState
     final result = await ref.read(getUserMeUseCaseProvider).execute();
     if (result case Success(:final value)) {
       if (!mounted) return;
-      setState(() => _leavePolicy = value.leavePolicy);
+      setState(() {
+        _leavePolicy = value.leavePolicy;
+        _onLeavePolicyLoaded();
+      });
+    }
+  }
+
+  void _onLeavePolicyLoaded() {
+    // 수정 모드: 아직 손대지 않았으면 저장된 시간이 반차·반반차와 맞는지 보고 뱃지를 켠다
+    final start = _startTime;
+    final end = _endTime;
+    if (_resolveEditPreset && _isCustomTime && start != null && end != null) {
+      for (final divisor in [_halfDayDivisor, _quarterDayDivisor]) {
+        if (_presetEnd(start, divisor) == end) {
+          _presetDivisor = divisor;
+          _isCustomTime = false;
+          break;
+        }
+      }
+      _applyLeaveUsageType(_leaveUsageType);
+    }
+    _resolveEditPreset = false;
+  }
+
+  Future<void> _fetchLeaveUsageType() async {
+    final result = await ref.read(getLeavePolicyUseCaseProvider).execute();
+    if (result case Success(:final value)) {
+      if (!mounted) return;
+      ref.read(leaveUsageTypeProvider.notifier).state = value.leaveUsageType;
+      if (value.leaveUsageType == _leaveUsageType) return;
+      setState(() => _applyLeaveUsageType(value.leaveUsageType));
+    }
+  }
+
+  void _applyLeaveUsageType(LeaveUsageType? type) {
+    _leaveUsageType = type;
+    // 반반차 뱃지가 없는 반차 사용자는 2시간 일정을 '직접 입력'으로 연다
+    // (사용 단위를 아직 모를 때는 바꾸지 않는다)
+    if (_presetDivisor == _quarterDayDivisor &&
+        type == LeaveUsageType.halfDay) {
+      _switchToCustomTime();
     }
   }
 
@@ -266,12 +339,37 @@ class _AddCalendarEventScreenState
     return (e - s).clamp(0, (_avgDailyWorkHours * 60).round());
   }
 
+  /// 사용자가 시간을 직접 만졌으면 '직접 입력'으로 본다
+  void _switchToCustomTime() {
+    _presetDivisor = null;
+    _isCustomTime = true;
+  }
+
+  /// 근무 정보를 받았고 근무 요일마다 순 근무시간이 같아야 반차·반반차를 쓸 수 있다
+  bool get _presetsBlockedByWorkPattern =>
+      _leavePolicy != null && _calculator.uniformDailyWorkMinutes == null;
+
+  /// 반차·반반차 종료시간 (순 근무시간 ÷ [divisor], 휴게 건너뜀). 계산할 수 없으면 null
+  TimeOfDay? _presetEnd(TimeOfDay start, int divisor) {
+    if (_leavePolicy == null) return null;
+    final end = _calculator.presetEndMin(
+      _startDate ?? DateTime.now(),
+      startMin: start.hour * 60 + start.minute,
+      divisor: divisor,
+    );
+    if (end == null) return null;
+    return TimeOfDay(hour: end ~/ 60, minute: end % 60);
+  }
+
   Future<TimeOfDay?> _showTimePicker(TimeOfDay? initial) {
     return showLawdingTimePicker(context, initialTime: initial);
   }
 
   void _onDateTapped(DateTime date) {
     setState(() {
+      // 날짜를 바꾸면 반차 시간 구성이 깨질 수 있어 '직접 입력'으로 바꾼다
+      // (이틀 이상이면 반차·반반차를 고를 수 없다)
+      if (_presetDivisor != null) _switchToCustomTime();
       if (_startDate == null) {
         // 첫 번째 선택 → 시작일 세팅
         _startDate = date;
@@ -375,6 +473,30 @@ class _AddCalendarEventScreenState
     // ── 연차 사용 사전 검증 ──────────────────────────────────────────────────
     if (_isLeaveEvent) {
       final dates = _selectedDates();
+
+      // 반차 사용자: 종일 연차가 아니면 시작·종료시간을 넣어야 한다
+      if (_usesUsagePills &&
+          !_isAllDay &&
+          (_startTime == null || _endTime == null)) {
+        AnalyticsService().logCalendarEventSubmitBlocked('no_usage_time');
+        await showCupertinoDialog<void>(
+          context: context,
+          builder: (ctx) => CupertinoAlertDialog(
+            title: const Text('입력 오류'),
+            content: Text(
+              _startTime == null ? '시작시간을 입력해주세요' : '종료시간을 입력해주세요',
+            ),
+            actions: [
+              CupertinoDialogAction(
+                isDestructiveAction: true,
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('닫기'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
 
       // Condition 1: 선택 기간이 모두 비근로일/공휴일 → 제출 차단
       if (dates.every(_isNonWorkOrHoliday)) {
@@ -549,7 +671,9 @@ class _AddCalendarEventScreenState
                     const SizedBox(height: 18),
                     _buildDatePickerCard(),
                     const SizedBox(height: 18),
-                    _buildTimeCard(),
+                    _usesUsagePills
+                        ? _buildUsageTimeCard()
+                        : _buildTimeCard(),
                     if (_isLeaveEvent) ...[
                       const SizedBox(height: 9),
                       _buildUsedTimeRow(),
@@ -1005,6 +1129,9 @@ class _AddCalendarEventScreenState
                         _startTime = null;
                         _endTime = null;
                       }
+                      // 반차 화면의 뱃지와 맞춘다 (종일을 끄면 '직접 입력')
+                      _presetDivisor = null;
+                      _isCustomTime = !_isAllDay;
                     });
                     AnalyticsService().logCalendarEventAllDayToggled(isAllDay: _isAllDay);
                   },
@@ -1074,7 +1201,20 @@ class _AddCalendarEventScreenState
               setState(() {
                 if (isStart) {
                   _startTime = picked;
+                  final preset = _presetDivisor;
+                  final presetEnd = preset == null
+                      ? null
+                      : _presetEnd(picked, preset);
+                  if (_usesUsagePills && presetEnd != null) {
+                    _endTime = presetEnd;
+                  } else {
+                    _switchToCustomTime();
+                  }
                 } else {
+                  // 반차·반반차 종료시간을 그대로 확인한 경우만 유지
+                  if (_presetDivisor == null || picked != _endTime) {
+                    _switchToCustomTime();
+                  }
                   _endTime = picked;
                 }
               });
@@ -1100,6 +1240,158 @@ class _AddCalendarEventScreenState
           ),
         ),
       ],
+    );
+  }
+
+  // ── 직접 입력 / 반반차 / 반차 / 종일 연차 (반차·반반차·시간단위 사용자) ──────
+
+  String _formatSelectedDates() {
+    final start = _startDate;
+    if (start == null) return '';
+    final end = _endDate;
+    if (end == null) return _formatDatePill(start);
+    return '${_formatDatePill(start)} ~ ${_formatDatePill(end)}';
+  }
+
+  /// 반차·반반차 뱃지: 하루만 고를 수 있고, 켜진 뱃지를 다시 누르면 '직접 입력'으로.
+  /// 근무 요일마다 순 근무시간이 다르면 회색으로 보이고 누르면 안내한다.
+  Widget _buildPresetPill(String label, int divisor) {
+    final isSelected = _presetDivisor == divisor;
+    final isBlocked = _presetsBlockedByWorkPattern;
+    return _buildUsagePill(label, isSelected, isDisabled: isBlocked, () {
+      if (isBlocked) {
+        ToastManager().show(context, Step4LeaveUsageType.unavailableMessage);
+        return;
+      }
+      if (_leavePolicy == null) return; // 근무 정보를 받기 전
+      if (_endDate != null) return; // 이틀 이상 선택했으면 누를 수 없다
+      setState(() {
+        _presetDivisor = isSelected ? null : divisor;
+        _isCustomTime = isSelected;
+        _isAllDay = false;
+        final start = _startTime;
+        final end = start == null ? null : _presetEnd(start, divisor);
+        if (!isSelected && end != null) _endTime = end;
+      });
+    });
+  }
+
+  Widget _buildUsageTimeCard() {
+    return _buildCard(
+      child: Padding(
+        // 시작일·종료일 줄이 있으면 기존 카드와 같은 하단 여백(18)
+        padding: EdgeInsets.fromLTRB(20, 14, 20, _isAllDay ? 14 : 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 64,
+                  child: Text(
+                    '사용시간',
+                    style: pretendard(
+                      weight: 700,
+                      size: 16,
+                      height: 19 / 16,
+                      color: AppColors.textGray11,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    _formatSelectedDates(),
+                    overflow: TextOverflow.ellipsis,
+                    style: pretendard(
+                      weight: 600,
+                      size: 13,
+                      height: 16 / 13,
+                      color: AppColors.textGray11,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(left: 1),
+              child: Row(
+                children: [
+                  _buildUsagePill('직접 입력', _isCustomTime, () {
+                    setState(() {
+                      _isCustomTime = true;
+                      _presetDivisor = null;
+                      _isAllDay = false;
+                    });
+                  }),
+                  if (_showsQuarterDayPill) ...[
+                    const SizedBox(width: 15),
+                    _buildPresetPill('반반차', _quarterDayDivisor),
+                  ],
+                  const SizedBox(width: 15),
+                  _buildPresetPill('반차', _halfDayDivisor),
+                  const SizedBox(width: 15),
+                  _buildUsagePill('종일 연차', _isAllDay, () {
+                    setState(() {
+                      _isAllDay = !_isAllDay;
+                      _presetDivisor = null;
+                      _isCustomTime = !_isAllDay;
+                      _startTime = null;
+                      _endTime = null;
+                    });
+                    AnalyticsService().logCalendarEventAllDayToggled(isAllDay: _isAllDay);
+                  }),
+                ],
+              ),
+            ),
+            // 시작일·종료일은 기존처럼 항상 보이고, 종일 연차일 때만 숨긴다
+            if (!_isAllDay) ...[
+              const SizedBox(height: 14),
+              Container(height: 1, color: AppColors.border),
+              const SizedBox(height: 9),
+              _buildDateTimeRow(label: '시작일', isStart: true),
+              const SizedBox(height: 9),
+              Container(height: 1, color: AppColors.border),
+              const SizedBox(height: 9),
+              _buildDateTimeRow(label: '종료일', isStart: false),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUsagePill(
+    String label,
+    bool isSelected,
+    VoidCallback onTap, {
+    bool isDisabled = false,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 62,
+        height: 24,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.brandLight : const Color(0xFFF1F1F1),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        // 글씨는 선택 여부와 상관없이 Pretendard Bold 10 / 행간 12, 색만 바뀐다
+        child: Text(
+          label,
+          style: pretendard(
+            weight: 700,
+            size: 10,
+            height: 12 / 10,
+            color: isSelected
+                ? AppColors.brandColor
+                : isDisabled
+                ? AppColors.textGrayCC // 사용할 수 없는 뱃지는 더 옅은 회색
+                : AppColors.textGray99,
+          ),
+        ),
+      ),
     );
   }
 

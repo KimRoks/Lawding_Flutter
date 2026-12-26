@@ -4,12 +4,12 @@ import 'package:flutter/services.dart';
 
 import '../../../core/design_system.dart';
 
-class Step6UsedLeave extends StatefulWidget {
+class Step7UsedLeave extends StatefulWidget {
   final void Function(bool) onValidChanged;
   final void Function(double)? onDataChanged;
   final double? totalDays;
 
-  const Step6UsedLeave({
+  const Step7UsedLeave({
     super.key,
     required this.onValidChanged,
     this.onDataChanged,
@@ -17,10 +17,10 @@ class Step6UsedLeave extends StatefulWidget {
   });
 
   @override
-  State<Step6UsedLeave> createState() => _Step6UsedLeaveState();
+  State<Step7UsedLeave> createState() => _Step7UsedLeaveState();
 }
 
-class _Step6UsedLeaveState extends State<Step6UsedLeave>
+class _Step7UsedLeaveState extends State<Step7UsedLeave>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;

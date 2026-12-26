@@ -473,6 +473,46 @@ final submitLeavePolicyUseCaseProvider =
 // ignore: unused_element
 typedef SubmitLeavePolicyUseCaseRef =
     AutoDisposeProviderRef<SubmitLeavePolicyUseCase>;
+String _$getLeavePolicyUseCaseHash() =>
+    r'679d2676b3bac64e7c110ec4a0c1690e2345386d';
+
+/// See also [getLeavePolicyUseCase].
+@ProviderFor(getLeavePolicyUseCase)
+final getLeavePolicyUseCaseProvider =
+    AutoDisposeProvider<GetLeavePolicyUseCase>.internal(
+      getLeavePolicyUseCase,
+      name: r'getLeavePolicyUseCaseProvider',
+      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+          ? null
+          : _$getLeavePolicyUseCaseHash,
+      dependencies: null,
+      allTransitiveDependencies: null,
+    );
+
+@Deprecated('Will be removed in 3.0. Use Ref instead')
+// ignore: unused_element
+typedef GetLeavePolicyUseCaseRef =
+    AutoDisposeProviderRef<GetLeavePolicyUseCase>;
+String _$updateLeaveUsageTypeUseCaseHash() =>
+    r'2c502395fe3d9d216555544dab7ae545fcad4583';
+
+/// See also [updateLeaveUsageTypeUseCase].
+@ProviderFor(updateLeaveUsageTypeUseCase)
+final updateLeaveUsageTypeUseCaseProvider =
+    AutoDisposeProvider<UpdateLeaveUsageTypeUseCase>.internal(
+      updateLeaveUsageTypeUseCase,
+      name: r'updateLeaveUsageTypeUseCaseProvider',
+      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+          ? null
+          : _$updateLeaveUsageTypeUseCaseHash,
+      dependencies: null,
+      allTransitiveDependencies: null,
+    );
+
+@Deprecated('Will be removed in 3.0. Use Ref instead')
+// ignore: unused_element
+typedef UpdateLeaveUsageTypeUseCaseRef =
+    AutoDisposeProviderRef<UpdateLeaveUsageTypeUseCase>;
 String _$getLeaveDashboardUseCaseHash() =>
     r'80629f7eef10dc3331eb8fdea3a5e03bf0cb8709';
 
